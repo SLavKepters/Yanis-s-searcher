@@ -24,6 +24,11 @@ TARGET_SHELL_ROOTS = (
 )
 
 
+def is_frozen_app() -> bool:
+    """判断当前是否运行在 PyInstaller/Nuitka 打包后的独立可执行文件中。"""
+    return bool(getattr(sys, "frozen", False))
+
+
 def resolve_pythonw(executable: str | Path | None = None) -> Path:
     """优先定位与当前 Python 同目录的 pythonw.exe，避免启动 GUI 时弹出黑框。"""
     exe_path = Path(executable or sys.executable).resolve()
@@ -34,19 +39,25 @@ def resolve_pythonw(executable: str | Path | None = None) -> Path:
 
 
 def build_command(
-    script_path: Path,
+    script_path: Path | None,
     arg_placeholder: str,
     python_exe: Path | None = None,
     launcher_exe: Path | None = None,
 ) -> str:
-    """构造写入注册表的命令行字符串（优先使用同目录的 EXE 启动器）。"""
-    resolved_script = script_path.resolve()
+    """构造写入注册表的命令行字符串（打包模式或存在同目录 EXE 启动器时优先直接调用 EXE）。"""
+    if launcher_exe is not None:
+        return f'"{Path(launcher_exe).resolve()}" "{arg_placeholder}"'
+
+    if python_exe is None and script_path is None and is_frozen_app():
+        return f'"{Path(sys.executable).resolve()}" "{arg_placeholder}"'
+
+    resolved_script = (
+        Path(script_path).resolve()
+        if script_path is not None
+        else (Path(__file__).resolve().parent / "gui_searcher.py")
+    )
     if python_exe is None:
-        candidate_exe = (
-            Path(launcher_exe).resolve()
-            if launcher_exe is not None
-            else (resolved_script.parent / LAUNCHER_EXE_NAME)
-        )
+        candidate_exe = resolved_script.parent / LAUNCHER_EXE_NAME
         if candidate_exe.is_file():
             return f'"{candidate_exe}" "{arg_placeholder}"'
 
@@ -57,18 +68,36 @@ def build_command(
 def build_menu_entries(
     script_path: Path | None = None,
     python_exe: Path | None = None,
+    launcher_exe: Path | None = None,
 ) -> list[tuple[str, str]]:
     """返回 (注册表子键路径, 启动命令) 列表。"""
-    gui_script = (
-        Path(script_path).resolve()
-        if script_path is not None
-        else (Path(__file__).resolve().parent / "gui_searcher.py")
-    )
+    resolved_launcher = launcher_exe
+    if (
+        resolved_launcher is None
+        and script_path is None
+        and python_exe is None
+        and is_frozen_app()
+    ):
+        resolved_launcher = Path(sys.executable).resolve()
+
+    gui_script: Path | None
+    if resolved_launcher is not None:
+        gui_script = None
+    elif script_path is not None:
+        gui_script = Path(script_path).resolve()
+    else:
+        gui_script = Path(__file__).resolve().parent / "gui_searcher.py"
+
     entries: list[tuple[str, str]] = []
     for root in TARGET_SHELL_ROOTS:
         placeholder = "%V" if "Background" in root else "%1"
         key_path = f"{root}\\{MENU_KEY_NAME}"
-        cmd = build_command(gui_script, placeholder, python_exe=python_exe)
+        cmd = build_command(
+            gui_script,
+            placeholder,
+            python_exe=python_exe,
+            launcher_exe=resolved_launcher,
+        )
         entries.append((key_path, cmd))
     return entries
 
@@ -83,11 +112,16 @@ def install_context_menu(
     label: str = DEFAULT_MENU_LABEL,
     script_path: Path | None = None,
     python_exe: Path | None = None,
+    launcher_exe: Path | None = None,
     icon: str = DEFAULT_ICON,
 ) -> list[str]:
     """向 HKCU 写入右键菜单项，返回写入的键路径列表。"""
     _require_windows()
-    entries = build_menu_entries(script_path=script_path, python_exe=python_exe)
+    entries = build_menu_entries(
+        script_path=script_path,
+        python_exe=python_exe,
+        launcher_exe=launcher_exe,
+    )
     written: list[str] = []
 
     for key_path, command in entries:

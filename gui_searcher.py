@@ -114,18 +114,38 @@ def set_windows_app_id(app_id: str = "Yanis.FileSearcher.Desktop.1") -> None:
         pass
 
 
+def resolve_app_icon_path() -> Path | None:
+    """按打包目录 -> PyInstaller 临时解包目录 -> 源码目录顺序定位应用图标。"""
+    candidates: list[Path] = []
+    if getattr(sys, "frozen", False):
+        candidates.append(Path(sys.executable).resolve().parent / "app_icon.ico")
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "app_icon.ico")
+    candidates.append(Path(__file__).resolve().parent / "app_icon.ico")
+
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
 def apply_window_icon(root: tk.Tk) -> None:
     """为主窗口、所有子弹窗及 Windows 任务栏应用放大镜图标。"""
     if os.name != "nt":
         return
-    ico_path = Path(__file__).resolve().parent / "app_icon.ico"
-    if not ico_path.is_file():
+    ico_path = resolve_app_icon_path()
+    if ico_path is None and not getattr(sys, "frozen", False):
+        fallback_path = Path(__file__).resolve().parent / "app_icon.ico"
         try:
             from build_launcher import generate_app_icon
 
-            generate_app_icon(ico_path)
+            generate_app_icon(fallback_path)
+            ico_path = fallback_path
         except Exception:
             return
+    if ico_path is None:
+        return
     try:
         root.iconbitmap(default=str(ico_path))
     except tk.TclError:
@@ -1508,7 +1528,14 @@ class FileSearcherApp:
                 uninstall_context_menu()
                 messagebox.showinfo("已移除", "已从 Windows 文件资源管理器右键菜单移除。")
             else:
-                install_context_menu(script_path=Path(__file__).resolve())
+                if getattr(sys, "frozen", False):
+                    exe_path = Path(sys.executable).resolve()
+                    install_context_menu(
+                        launcher_exe=exe_path,
+                        icon=f"{exe_path},0",
+                    )
+                else:
+                    install_context_menu(script_path=Path(__file__).resolve())
                 messagebox.showinfo(
                     "已接入",
                     "已添加到 Windows 文件资源管理器右键菜单！\n"

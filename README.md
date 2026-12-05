@@ -19,12 +19,21 @@
 - **原生无黑框启动器**
   - 提供 [build_launcher.py](build_launcher.py)，可调用 Windows 自带的 .NET Framework `csc.exe` 编译生成带自定义图标的轻量 `Yanis's searcher.exe` 启动器。
 
-## 环境要求
+## 下载与安装（普通用户推荐，无需安装 Python）
+
+前往 [Releases 页面](https://github.com/SLavKepters/Yanis-s-searcher/releases) 下载最新版：
+
+- **安装版（推荐）**：下载 `YanisSearcher_Setup_v*.exe`，双击一路下一步即可安装，支持勾选「创建桌面快捷方式」与「添加到资源管理器右键菜单」，卸载时自动清理注册表。
+- **便携版**：下载 `YanisSearcher_Portable_v*.zip`，解压后直接双击 `YanisSearcher.exe` 运行。
+
+> 提示：由于安装包未购买商业代码签名，首次运行时 Windows SmartScreen 可能会提示「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。
+
+## 从源码运行（开发者）
+
+### 环境要求
 
 - Windows 10 / 11
 - Python 3.10+（内置 `tkinter` 与 `sqlite3`，无需安装任何第三方库）
-
-## 快速开始
 
 ### 1. 克隆仓库
 
@@ -80,17 +89,34 @@ python file_searcher.py --help
 
 ```text
 .
-├── gui_searcher.py           # Tkinter 桌面端主程序
-├── file_searcher.py          # 方案 A：多线程实时扫描引擎 & CLI
-├── file_index.py             # 方案 B：SQLite 本地文件名索引引擎
-├── search_history.py         # 搜索历史与文件访问记录存储
-├── register_context_menu.py  # Windows 资源管理器右键菜单注册工具
-├── build_launcher.py         # Windows 原生无黑框 EXE 启动器编译脚本
-├── test_file_searcher.py     # 单元测试
-├── app_icon.ico              # 应用图标
-├── LICENSE                   # MIT 开源协议
-└── README.md                 # 项目说明文档
+├── .github/workflows/release.yml  # GitHub Actions 自动打包并发布到 Releases
+├── installer/
+│   ├── setup.iss                  # Inno Setup Windows 安装程序脚本
+│   └── build_release.ps1          # 本地/CI 一键打包脚本（PyInstaller + Inno Setup）
+├── gui_searcher.py                # Tkinter 桌面端主程序
+├── file_searcher.py               # 方案 A：多线程实时扫描引擎 & CLI
+├── file_index.py                  # 方案 B：SQLite 本地文件名索引引擎
+├── search_history.py              # 搜索历史与文件访问记录存储
+├── register_context_menu.py       # Windows 资源管理器右键菜单注册工具
+├── build_launcher.py              # Windows 原生无黑框 EXE 启动器编译脚本
+├── test_file_searcher.py          # 单元测试
+├── app_icon.ico                   # 应用图标
+├── LICENSE                        # MIT 开源协议
+└── README.md                      # 项目说明文档
 ```
+
+## 发布新版本安装包
+
+- **方式一（GitHub 网页一键触发）**：打开仓库的 **Actions** → **Build and Release Windows Installer** → 点击 **Run workflow**，输入版本号（如 `1.0.0`）并运行。
+- **方式二（命令行打标签自动发版）**：
+  ```powershell
+  git tag v1.0.0
+  git push origin v1.0.0
+  ```
+- **方式三（本机离线打包）**：安装 `pip install pyinstaller` 与 Inno Setup 6 后运行：
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File installer\build_release.ps1 -Version 1.0.0
+  ```
 
 ## 运行测试
 

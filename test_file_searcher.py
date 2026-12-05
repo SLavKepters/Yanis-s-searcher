@@ -155,6 +155,17 @@ class TestWindowsIntegrationHelpers(unittest.TestCase):
         self.assertTrue(any('"%1"' in c for c in cmds))
         self.assertTrue(resolve_pythonw().exists())
 
+    def test_build_menu_entries_for_frozen_launcher(self) -> None:
+        fake_exe = Path("C:/Program Files/YanisSearcher/YanisSearcher.exe")
+        entries = build_menu_entries(launcher_exe=fake_exe)
+        self.assertEqual(len(entries), 3)
+        cmds = [c for _, c in entries]
+        expected_prefix = f'"{fake_exe.resolve()}" '
+        self.assertTrue(all(c.startswith(expected_prefix) for c in cmds))
+        self.assertTrue(all("gui_searcher.py" not in c for c in cmds))
+        self.assertTrue(any('"%V"' in c for c in cmds))
+        self.assertTrue(any('"%1"' in c for c in cmds))
+
 
 class TestSearchHistory(unittest.TestCase):
     def setUp(self) -> None:
